@@ -1,0 +1,253 @@
+---
+title: "assignment2"
+author: "Emma White"
+---
+
+# Parallel Computing Practical
+
+```{r}
+#| warning: false
+#| include: false
+install.packages("foreach")
+library("foreach")
+```
+
+### Question 1:
+
+```{r}
+#| echo: true
+
+n <- 100
+
+results <- foreach(i = 1:100, .combine = rbind) %do% {
+  
+  sample <- rexp(n, rate = 1)   # mean = 1 because rate = 1
+  
+  c(mean = mean(sample),
+    variance = var(sample))
+}
+
+results
+
+```
+
+### Question 2
+
+```{r}
+#| include: false
+install.packages("doParallel")
+library(doParallel)
+library(MASS)
+
+```
+
+parallel: 4.546151 secs
+
+```{r}
+start_time <- Sys.time()
+
+cl <- makeCluster(detectCores() - 1)
+registerDoParallel(cl)
+
+galMed <- foreach(i = 1:1000, .packages = 'MASS', .combine = rbind) %dopar% {
+  
+  sample <- sample(galaxies, length(galaxies), replace = TRUE)
+  median(sample)}
+  
+galMed
+
+stopCluster(cl)
+
+end_time <- Sys.time()
+end_time - start_time
+
+
+```
+
+serial processing: 0.392447 secs
+
+```{r}
+start_time <- Sys.time()
+
+B <- 1000
+samp <- vector(length = B, "list")
+med <- vector(length = B, "numeric")
+
+for(i in 1:B) {
+  
+  samp[[i]] <- sample(galaxies, length(galaxies), replace = TRUE)
+  samp[[i]] <- sort(samp[[i]])
+  med[i] <- median(samp[[i]])
+  
+}
+
+mean(med)
+
+end_time <- Sys.time()
+end_time - start_time
+
+
+```
+
+The time difference occurs because parallel processing adds overhead that doesn’t exist in a simple for loop. When using %dopar%, R has to start multiple worker processes, load packages, export variables, and communicate results back to the main session. For small tasks like computing 1000 medians of a short vector, this setup and communication time can be longer than the computation itself. In contrast, a serial for loop executes directly in the main R process with almost no overhead, making it faster for lightweight operations. Parallel computing is more beneficial when each iteration involves heavy computation or large datasets, where the overhead becomes negligible compared to the work.
+
+### Question 3
+
+```{r}
+
+
+n <- 1000
+
+cl <- makeCluster(detectCores() - 1)   # leave 1 core free
+registerDoParallel(cl)
+
+coverage <- foreach(i = 1:1000, .combine = c) %dopar% {
+
+  expsample <- rexp(50, 1)                                  #starting distribution
+
+  boot_means <- replicate(n, mean(sample(expsample, n, replace = TRUE)))                       #mean of the bootstrap sample
+  
+  
+  
+  mean_CI <- quantile(boot_means, c(0.025, 0.975))           # 95% confidence intervals for mean
+  
+  mean_CI[1] <= 1 && 1 <= mean_CI[2]
+  
+}
+
+stopCluster(cl)
+
+mean(coverage)
+
+```
+
+mean coverage: 0.93
+
+``` {r}
+library(foreach)
+library(doParallel)
+
+set.seed(1234)
+
+n <- 50       # sample size
+B <- 1000     # bootstrap resamples
+nsim <- 1000  # outer simulations
+
+
+cl <- makeCluster(detectCores() - 1)
+registerDoParallel(cl)
+
+
+coverage <- foreach(i = 1:nsim, .combine = c) %dopar% {
+  
+  expsample <- rexp(n, 1) 
+  
+
+  boot_means <- replicate(B, mean(sample(expsample, n, replace = TRUE)))
+  
+
+  mean_CI <- quantile(boot_means, c(0.025, 0.975))
+  
+
+  mean_CI[1] <= 1 && 1 <= mean_CI[2]
+}
+
+stopCluster(cl)
+
+
+mean(coverage)
+```
+
+### question 4
+
+```{r}
+install.packages("iterators")
+library(iterators)
+set.seed(1234)
+
+x <- foreach(i= 1:3, .combine = rbind ) %dopar% {
+  
+  it <- irnorm(5)
+  vec <- sapply(1:5, function(x) nextElem(it))  # extract the 5 numbers
+  max(vec)   }  
+
+x
+```
+
+### question 5
+
+Foreach runtime : 2.352986 secs
+
+```{r}
+
+start_time <- Sys.time()
+
+set.seed(1234)
+
+# 1. Register parallel backend
+cl <- makeCluster(detectCores() - 1)
+registerDoParallel(cl)
+
+# 2. Use foreach to generate 3 vectors of 5 normals and get max
+x_foreach <- foreach(i = 1:3, .combine = c) %dopar% {
+  vec <- rnorm(5)
+  max(vec)
+}
+
+stopCluster(cl)
+
+x_foreach
+
+end_time <- Sys.time()
+end_time - start_time
+
+
+```
+
+parLapply : 2.276543 secs
+
+```{r}
+start_time <- Sys.time()
+
+set.seed(1234)
+
+cl <- makeCluster(detectCores() - 1)
+
+# 2. Export necessary stuff (optional for base R)
+clusterSetRNGStream(cl, 1234)  # reproducible
+
+
+x_parLapply <- parLapply(cl, 1:3, function(i) {
+  vec <- rnorm(5)
+  max(vec)
+})
+
+x_parLapply <- unlist(x_parLapply)
+x_parLapply
+
+stopCluster(cl)
+
+end_time <- Sys.time()
+end_time - start_time
+
+
+```
+
+replicate: 0.0690248 secs
+
+```{r}
+start_time <- Sys.time()
+set.seed(1234)
+
+x_replicate <- replicate(3, {
+  vec <- rnorm(5)
+  max(vec)
+})
+
+x_replicate
+
+
+end_time <- Sys.time()
+end_time - start_time
+
+```
