@@ -6,16 +6,36 @@ author: "Emma White"
 # Parallel Computing Practical
 
 ```{r}
+#| label: install
+#| eval: false
 #| warning: false
 #| include: false
 install.packages("foreach")
-library("foreach")
+install.packages("doParallel")
+install.packages("iterators")
+
+
+
 ```
 
-### Question 1:
+
+```{r}
+#| warning: false
+#| include: false
+
+library(doParallel)
+library(MASS)
+library(foreach)
+library(doParallel)
+library(iterators)
+
+
+```
+## Question 1:
 
 ```{r}
 #| echo: true
+#| warning: false
 
 n <- 100
 
@@ -31,19 +51,17 @@ results
 
 ```
 
-### Question 2
+
+
+## Question 2
+
+
+#### parallel: 
 
 ```{r}
-#| include: false
-install.packages("doParallel")
-library(doParallel)
-library(MASS)
+#| warning: false
 
-```
 
-parallel: 4.546151 secs
-
-```{r}
 start_time <- Sys.time()
 
 cl <- makeCluster(detectCores() - 1)
@@ -54,19 +72,30 @@ galMed <- foreach(i = 1:1000, .packages = 'MASS', .combine = rbind) %dopar% {
   sample <- sample(galaxies, length(galaxies), replace = TRUE)
   median(sample)}
   
-galMed
+gal_med <- mean(galMed)
 
 stopCluster(cl)
 
 end_time <- Sys.time()
+
+```
+
+The mean Median is `r gal_med`
+
+
+``` {r}
 end_time - start_time
 
 
 ```
 
-serial processing: 0.392447 secs
+
+
+#### serial processing: 
 
 ```{r}
+#| warning: false
+
 start_time <- Sys.time()
 
 B <- 1000
@@ -81,9 +110,15 @@ for(i in 1:B) {
   
 }
 
-mean(med)
+mean_med <- mean(med)
 
 end_time <- Sys.time()
+
+```
+
+The mean Median is `r mean_med`
+
+```{r}
 end_time - start_time
 
 
@@ -91,41 +126,13 @@ end_time - start_time
 
 The time difference occurs because parallel processing adds overhead that doesn’t exist in a simple for loop. When using %dopar%, R has to start multiple worker processes, load packages, export variables, and communicate results back to the main session. For small tasks like computing 1000 medians of a short vector, this setup and communication time can be longer than the computation itself. In contrast, a serial for loop executes directly in the main R process with almost no overhead, making it faster for lightweight operations. Parallel computing is more beneficial when each iteration involves heavy computation or large datasets, where the overhead becomes negligible compared to the work.
 
-### Question 3
+## Question 3
 
-```{r}
-
-
-n <- 1000
-
-cl <- makeCluster(detectCores() - 1)   # leave 1 core free
-registerDoParallel(cl)
-
-coverage <- foreach(i = 1:1000, .combine = c) %dopar% {
-
-  expsample <- rexp(50, 1)                                  #starting distribution
-
-  boot_means <- replicate(n, mean(sample(expsample, n, replace = TRUE)))                       #mean of the bootstrap sample
-  
-  
-  
-  mean_CI <- quantile(boot_means, c(0.025, 0.975))           # 95% confidence intervals for mean
-  
-  mean_CI[1] <= 1 && 1 <= mean_CI[2]
-  
-}
-
-stopCluster(cl)
-
-mean(coverage)
-
-```
 
 mean coverage: 0.93
 
 ``` {r}
-library(foreach)
-library(doParallel)
+#| warning: false
 
 set.seed(1234)
 
@@ -155,30 +162,36 @@ coverage <- foreach(i = 1:nsim, .combine = c) %dopar% {
 stopCluster(cl)
 
 
-mean(coverage)
+cov_mean <- mean(coverage)
 ```
 
-### question 4
+Mean coverage: `r cov_mean`
+
+## Question 4
 
 ```{r}
-install.packages("iterators")
-library(iterators)
+#| warning: false
+
+cl <- makeCluster(detectCores() - 1)
+registerDoParallel(cl)
+
 set.seed(1234)
 
-x <- foreach(i= 1:3, .combine = rbind ) %dopar% {
-  
-  it <- irnorm(5)
-  vec <- sapply(1:5, function(x) nextElem(it))  # extract the 5 numbers
-  max(vec)   }  
+x <- foreach(v = irnorm(3, count = 5), .combine = c) %dopar% {
+  max(v)
+}
+
+stopCluster(cl)
 
 x
 ```
 
-### question 5
+## Question 5
 
-Foreach runtime : 2.352986 secs
+### Foreach runtime :
 
 ```{r}
+#| warning: false
 
 start_time <- Sys.time()
 
@@ -204,9 +217,11 @@ end_time - start_time
 
 ```
 
-parLapply : 2.276543 secs
+### parLapply : 
 
 ```{r}
+#| warning: false
+
 start_time <- Sys.time()
 
 set.seed(1234)
@@ -233,9 +248,12 @@ end_time - start_time
 
 ```
 
-replicate: 0.0690248 secs
+### replicate: 
 
 ```{r}
+#| warning: false
+
+
 start_time <- Sys.time()
 set.seed(1234)
 
@@ -251,3 +269,5 @@ end_time <- Sys.time()
 end_time - start_time
 
 ```
+
+These time differences occur because we are benchmarking something extremely small hence why "replicate" outperforms the others. Increasing problem size is likely to result in different conclusions.
